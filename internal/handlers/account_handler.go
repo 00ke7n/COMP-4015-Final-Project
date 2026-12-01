@@ -1,0 +1,48 @@
+package handlers
+
+import (
+	"net/http"
+
+	"github.com/gin-gonic/gin"
+
+	"c4015/internal/httpkit"
+	"c4015/internal/session"
+	authui "c4015/internal/ui/auth"
+)
+
+// UpdateUsername handles the account form submission for changing the user's public display name.
+func (h *AuthHandler) UpdateUsername(c *gin.Context) {
+	// TODO: Parse the username, call the service, then flash validation errors or success and redirect.
+	c.String(http.StatusNotImplemented, "Not implemented")
+}
+
+// Deactivate handles an account closure request and signs the user out.
+func (h *AuthHandler) Deactivate(c *gin.Context) {
+	// TODO: Deactivate the current user through the service, destroy the session (which will log the user out), and redirect.
+	c.String(http.StatusNotImplemented, "Not implemented")
+}
+
+// RequestVerification handles the user's request for an email verification link.
+func (h *AuthHandler) RequestVerification(c *gin.Context) {
+	// TODO: Request a verification email for the current user, flash the result, and redirect.
+	c.String(http.StatusNotImplemented, "Not implemented")
+}
+
+func (h *AuthHandler) ShowVerification(c *gin.Context) {
+	// Following an email link only displays a confirmation form. POST consumes it.
+	token := c.Param("token")
+	c.Header("Referrer-Policy", "no-referrer")
+	httpkit.Render(c, authui.VerifyEmail(token))
+}
+
+// VerifyEmail handles confirmation of an email link and directs the user to the result page.
+func (h *AuthHandler) VerifyEmail(c *gin.Context) {
+	// TODO: Pass the URL token to the service, then flash the result and redirect to the result page.
+	c.String(http.StatusNotImplemented, "Not implemented")
+}
+
+func (h *AuthHandler) ShowVerificationResult(c *gin.Context) {
+	r := c.Request
+	flash := session.PopFlash(r.Context(), h.sessions)
+	httpkit.Render(c, authui.VerificationResult(flash))
+}
