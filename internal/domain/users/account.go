@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+
+	"c4015/internal/jobs"
 )
 
 var ErrInvalidVerification = errors.New("verification link is invalid or expired")
@@ -55,7 +57,71 @@ func (repo *Repository) SaveVerification(ctx context.Context, request TokenReque
 	// TODO: Replace the user's token hash and expiration in email_verifications and queue the email in jobs
 	// in one transaction using parameterized prepared statements.
 	// return exercises.ErrNotImplemented
+
+	tx, err := repo.db.Begin(ctx)
+
+	if err != nil {
+
+		return err
+	}
+	defer tx.Rollback(ctx)
+
+	const queryTokenHash = `
+		INSERT INTO email_verifications (user_id, token_hash, expires_at)
+		VALUES ($1, $2, $3)
+		ON CONFLICT (user_id) DO UPDATE
+		SET token_hash = EXCLUDED.token_hash, expires_at = EXCLUDED.expires_at
+	`
+	_, err = tx.Exec(ctx, queryTokenHash, request.UserID, request.TokenHash, request.ExpiresAt)
+
+	if err != nil {
+
+		return fmt.Errorf("save verification: %w", err)
+	}
+	const queryEmail = `
+		INSERT INTO jobs (id, type, payload, attempts, available_at)
+		VALUES ($1, $2, $3, 0, NOW())
+	`
+	if err := jobs.EnqueueEmail(ctx, tx, request.Email); err != nil {
+
+		return err
+	}
+	return tx.Commit(ctx)
 }
+
+// func (repo *Repository) SaveReset(ctx context.Context, request TokenRequest) error {
+// 	tx, err := repo.db.Begin(ctx)
+
+// 	if err != nil {
+// 		return err
+// 	}
+
+// 	defer tx.Rollback(ctx)
+
+// 	var userID string
+// 	err = tx.QueryRow(ctx, `SELECT id::text FROM users WHERE id=$1 AND deleted_at IS NULL FOR UPDATE`, request.UserID).Scan(&userID)
+
+// 	if errors.Is(err, pgx.ErrNoRows) {
+// 		return nil
+// 	}
+
+// 	if err != nil {
+// 		return err
+// 	}
+
+// 	_, err = tx.Exec(ctx, `INSERT INTO password_resets (user_id, token_hash, expires_at) VALUES ($1, $2, $3)
+//  ON CONFLICT (user_id) DO UPDATE SET token_hash=EXCLUDED.token_hash, expires_at=EXCLUDED.expires_at`, request.UserID, request.TokenHash, request.ExpiresAt)
+
+// 	if err != nil {
+// 		return err
+// 	}
+
+// 	if err := jobs.EnqueueEmail(ctx, tx, request.Email); err != nil {
+// 		return err
+// 	}
+
+// 	return tx.Commit(ctx)
+// }
 
 // VerifyEmail uses email_verifications to confirm email ownership in users and prevent token reuse.
 func (repo *Repository) VerifyEmail(ctx context.Context, tokenHash string) error {
