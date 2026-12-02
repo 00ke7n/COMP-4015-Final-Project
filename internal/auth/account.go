@@ -58,7 +58,9 @@ func (s *Service) UpdateUsername(ctx context.Context, user users.User, username 
 // Deactivate closes the user's account while retaining their posts.
 func (s *Service) Deactivate(ctx context.Context, user users.User) error {
 	// TODO: Ask the repository to set deleted_at in users for the current user.
-	return exercises.ErrNotImplemented
+	// return exercises.ErrNotImplemented
+
+	return s.users.Deactivate(ctx, user.ID)
 }
 
 func validateUsername(username string) validator.Validator {

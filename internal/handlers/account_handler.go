@@ -58,7 +58,37 @@ func (h *AuthHandler) UpdateUsername(c *gin.Context) {
 // Deactivate handles an account closure request and signs the user out.
 func (h *AuthHandler) Deactivate(c *gin.Context) {
 	// TODO: Deactivate the current user through the service, destroy the session (which will log the user out), and redirect.
-	c.String(http.StatusNotImplemented, "Not implemented")
+	// c.String(http.StatusNotImplemented, "Not implemented")
+
+	r := c.Request
+
+	user := auth.CurrentUser(r.Context())
+
+	err := h.service.Deactivate(r.Context(), user)
+
+	var invalid *auth.ValidationError
+
+	if errors.As(err, &invalid) {
+
+		session.AddFlash(r.Context(), h.sessions, session.Flash{FieldErrors: invalid.FieldErrors})
+
+		c.Redirect(http.StatusSeeOther, "/account")
+
+		return
+	}
+	if err != nil {
+
+		httpkit.ServerError(c, err)
+
+		return
+	}
+	if err := h.sessions.Destroy(r.Context()); err != nil {
+
+		httpkit.ServerError(c, err)
+
+		return
+	}
+	c.Redirect(http.StatusSeeOther, "/posts")
 }
 
 // RequestVerification handles the user's request for an email verification link.
