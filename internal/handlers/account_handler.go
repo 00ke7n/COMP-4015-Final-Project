@@ -1,10 +1,13 @@
 package handlers
 
 import (
+	"errors"
 	"net/http"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 
+	"c4015/internal/auth"
 	"c4015/internal/httpkit"
 	"c4015/internal/session"
 	authui "c4015/internal/ui/auth"
@@ -13,7 +16,43 @@ import (
 // UpdateUsername handles the account form submission for changing the user's public display name.
 func (h *AuthHandler) UpdateUsername(c *gin.Context) {
 	// TODO: Parse the username, call the service, then flash validation errors or success and redirect.
-	c.String(http.StatusNotImplemented, "Not implemented")
+	// c.String(http.StatusNotImplemented, "Not implemented")
+
+	r := c.Request
+
+	if err := r.ParseForm(); err != nil {
+
+		session.AddFlash(r.Context(), h.sessions, session.Flash{Message: "Unable to read the form. Please try again."})
+
+		c.Redirect(http.StatusSeeOther, "/account")
+
+		return
+	}
+	user := auth.CurrentUser(r.Context())
+
+	username := strings.TrimSpace(r.PostForm.Get("username"))
+
+	err := h.service.UpdateUsername(r.Context(), user, username)
+
+	var invalid *auth.ValidationError
+
+	if errors.As(err, &invalid) {
+
+		session.AddFlash(r.Context(), h.sessions, session.Flash{FieldErrors: invalid.FieldErrors})
+
+		c.Redirect(http.StatusSeeOther, "/account")
+
+		return
+	}
+	if err != nil {
+
+		httpkit.ServerError(c, err)
+
+		return
+	}
+	session.AddFlash(r.Context(), h.sessions, session.Flash{Kind: session.Success, Message: "Your username has been updated."})
+
+	c.Redirect(http.StatusSeeOther, "/account")
 }
 
 // Deactivate handles an account closure request and signs the user out.

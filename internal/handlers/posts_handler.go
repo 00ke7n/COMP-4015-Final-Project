@@ -251,7 +251,7 @@ func (handler *PostsHandler) Update(c *gin.Context) {
 
 	if !validation.Valid() {
 
-		session.AddFlash(r.Context(), handler.sessions, session.Flash{
+		session.AddFlash(ctx, handler.sessions, session.Flash{
 
 			Values: map[string]string{"title": form.Title, "body": form.Body},
 
