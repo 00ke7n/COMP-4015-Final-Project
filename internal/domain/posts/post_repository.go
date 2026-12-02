@@ -1,7 +1,6 @@
 package posts
 
 import (
-	"c4015/internal/exercises"
 	"context"
 	"errors"
 	"fmt"
@@ -26,17 +25,45 @@ func NewPostRepository(db *pgxpool.Pool) *PostRepository {
 func (repository *PostRepository) Update(ctx context.Context, post Post) error {
 	// TODO: Update title, body, and updated_at in posts for a post owned by post.UserID
 	// using parameterized prepared statements; report a missing post.
-	return exercises.ErrNotImplemented
+	// return exercises.ErrNotImplemented
+
+	const query = `
+
+		UPDATE posts 
+		SET title = $2, body = $3, updated_at = now()
+		where id = $1 AND user_id = $4
+	`
+	tag, err := repository.db.Exec(ctx, query, post.ID, post.Title, post.Body, post.UserID)
+
+	if err != nil {
+
+		return fmt.Errorf("update post: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+
+		return ErrNotFound
+	}
+	return nil
 }
 
 // Delete removes an owner's post from posts and reports whether it existed and belonged to them.
 func (repository *PostRepository) Delete(ctx context.Context, id, userID string) (bool, error) {
 	// TODO: Delete from posts only when userID owns the post using parameterized prepared statements;
 	// return whether a row was deleted.
-	return false, exercises.ErrNotImplemented
+	// return false, exercises.ErrNotImplemented
+
+	tag, err := repository.db.Exec(ctx, `
+		DELETE FROM posts WHERE id = $1 AND user_id = $2
+	`, id, userID)
+
+	if err != nil {
+		return false, fmt.Errorf("delete post: %w", err)
+	}
+	return tag.RowsAffected() > 0, nil
 }
 
 func (repository *PostRepository) All(ctx context.Context) ([]Post, error) {
+
 	const query = `
 		SELECT p.id::text, p.title, p.body, p.user_id::text, u.username AS author, p.created_at, p.updated_at
 		FROM posts p JOIN users u ON u.id=p.user_id

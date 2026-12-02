@@ -142,13 +142,150 @@ func (handler *PostsHandler) Edit(c *gin.Context) {
 // Delete handles a post deletion request and tells the user the outcome.
 func (handler *PostsHandler) Delete(c *gin.Context) {
 	// TODO: Delete the current user's post, handle a missing post, invalidate the cache, and redirect with feedback (e.g. "Post Deleted" to let the user know).
-	c.String(http.StatusNotImplemented, "Not implemented")
+	// c.String(http.StatusNotImplemented, "Not implemented")
+
+	ctx := c.Request.Context()
+
+	id := c.Param("id")
+
+	if !validPostID(id) {
+
+		httpkit.NotFound(c)
+
+		return
+	}
+	post, err := handler.posts.Find(ctx, id)
+
+	if errors.Is(err, posts.ErrNotFound) {
+
+		httpkit.NotFound(c)
+
+		return
+	}
+	if err != nil {
+
+		httpkit.ServerError(c, err)
+
+		return
+	}
+	if !auth.IsOwner(ctx, post.UserID) {
+
+		httpkit.NotFound(c)
+
+		return
+	}
+	deleted, err := handler.posts.Delete(ctx, post.ID, auth.CurrentUser(ctx).ID)
+
+	if err != nil {
+
+		httpkit.ServerError(c, err)
+
+		return
+	}
+	if !deleted {
+
+		httpkit.NotFound(c)
+
+		return
+	}
+	if err := handler.listing.Invalidate(r.Context()); err != nil {
+
+		httpkit.ServerError(c, err)
+
+		return
+	}
+	session.AddFlash(ctx, handler.sessions, session.Flash{Kind: session.Success, Message: "Post deleted."})
+
+	c.Redirect(http.StatusSeeOther, "/posts")
 }
 
 // Update handles an edit form submission so an owner can change their post.
 func (handler *PostsHandler) Update(c *gin.Context) {
 	// TODO: Validate the form, update the post, invalidate the cache, and redirect with feedback (e.g. "Post Updated").
-	c.String(http.StatusNotImplemented, "Not implemented")
+
+	ctx := c.Request.Context()
+
+	id := c.Param("id")
+
+	if !validPostID(id) {
+
+		httpkit.NotFound(c)
+
+		return
+	}
+	post, err := handler.posts.Find(ctx, id)
+
+	if errors.Is(err, posts.ErrNotFound) {
+
+		httpkit.NotFound(c)
+
+		return
+	}
+	if err != nil {
+
+		httpkit.ServerError(c, err)
+
+		return
+	}
+	if !auth.IsOwner(ctx, post.UserID) {
+
+		httpkit.NotFound(c)
+
+		return
+	}
+	form, err := postRequestFromForm(r)
+
+	if err != nil {
+
+		session.AddFlash(ctx, handler.sessions, session.Flash{
+
+			Values: map[string]string{"title": form.Title, "body": form.Body},
+
+			Message: "Unable to read the form. Please try again.",
+		})
+		c.Redirect(http.StatusSeeOther, "/posts/"+id+"/edit")
+
+		return
+	}
+	validation := validatePostRequest(form)
+
+	if !validation.Valid() {
+
+		session.AddFlash(r.Context(), handler.sessions, session.Flash{
+
+			Values: map[string]string{"title": form.Title, "body": form.Body},
+
+			FieldErrors: validation.FieldErrors,
+		})
+		c.Redirect(http.StatusSeeOther, "/posts/"+id+"/edit")
+
+		return
+	}
+	post.Title = form.Title
+
+	post.Body = form.Body
+
+	if err := handler.posts.Update(ctx, post); err != nil {
+
+		if errors.Is(err, posts.ErrNotFound) {
+
+			httpkit.NotFound(c)
+
+			return
+		}
+		httpkit.ServerError(c, err)
+
+		return
+	}
+	if err := handler.listing.Invalidate(ctx); err != nil {
+
+		httpkit.ServerError(c, err)
+
+		return
+	}
+	session.AddFlash(ctx, handler.sessions, session.Flash{Kind: session.Success, Message: "Post updated successfully."})
+
+	c.Redirect(http.StatusSeeOther, "/posts/"+id)
 }
 
 func (handler *PostsHandler) Index(c *gin.Context) {
