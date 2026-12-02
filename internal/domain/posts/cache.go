@@ -1,8 +1,8 @@
 package posts
 
 import (
-	"c4015/internal/exercises"
 	"context"
+	"encoding/json"
 	"time"
 )
 
@@ -36,7 +36,43 @@ func (cache *ListingCache) All(ctx context.Context) ([]Post, error) {
 
 	// Encode the posts as JSON and store them in Valkey using cache.store.Set with cache.ttl.
 	// Valkey manages expiration - we don't need to keep track of this in our application code.
-	return nil, exercises.ErrNotImplemented
+	// return nil, exercises.ErrNotImplemented
+
+	data, found, err := cache.store.Get(ctx, listingCacheKey)
+
+	if err != nil {
+
+		return nil, err
+	}
+	if found {
+
+		var posts []Post
+
+		if err := json.Unmarshal(data, &posts); err != nil {
+
+			return nil, err
+		}
+		return posts, nil
+	}
+	posts, err := cache.repository.All(ctx)
+
+	if err != nil {
+
+		return nil, err
+	}
+	encoded, err := json.Marshal(posts)
+
+	if err != nil {
+
+		return nil, err
+	}
+	err = cache.store.Set(ctx, listingCacheKey, encoded, cache.ttl)
+
+	if err != nil {
+
+		return nil, err
+	}
+	return posts, nil
 }
 
 // Invalidate makes the next listing request reload posts after a mutation
