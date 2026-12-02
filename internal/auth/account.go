@@ -44,7 +44,15 @@ func (s *Service) VerifyEmail(ctx context.Context, token string) error {
 // UpdateUsername applies the username rules before changing the user's public display name.
 func (s *Service) UpdateUsername(ctx context.Context, user users.User, username string) error {
 	// TODO: Validate the username, then ask the repository to update it in users for the current user.
-	return exercises.ErrNotImplemented
+	// return exercises.ErrNotImplemented
+
+	validation := validateUsername(username)
+
+	if !validation.Valid() {
+
+		return &ValidationError{FieldErrors: validation.FieldErrors}
+	}
+	return s.users.UpdateUsername(ctx, user.ID, username)
 }
 
 // Deactivate closes the user's account while retaining their posts.
