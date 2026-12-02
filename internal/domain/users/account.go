@@ -35,6 +35,18 @@ func (repo *Repository) UpdateUsername(ctx context.Context, userID, username str
 func (repo *Repository) Deactivate(ctx context.Context, userID string) error {
 	// TODO: Soft-delete the account by setting deleted_at in users using parameterized prepared statements; preserve its posts.
 	// return exercises.ErrNotImplemented
+	const query = `
+		UPDATE users
+		SET deleted_at = now(), updated_at = now()
+		WHERE id = $1 AND deleted_at IS NULL
+	`
+	_, err := repo.db.Exec(ctx, query, userID)
+
+	if err != nil {
+
+		return fmt.Errorf("deactivate userID: %w", err)
+	}
+	return nil
 }
 
 // SaveVerification stores a token in email_verifications and an email job in jobs together,
