@@ -31,7 +31,25 @@ func (s *Service) RequestVerification(ctx context.Context, user users.User) erro
 	// TODO: For an unverified user, call s.verificationRequest to generate a token and email.
 	// Pass the result to s.users.SaveVerification to store the token hash and expiration in email_verifications
 	// and queue the email in jobs.
-	return exercises.ErrNotImplemented
+	// return exercises.ErrNotImplemented
+
+	if user.EmailVerifiedAt != nil {
+
+		return nil
+	}
+	tokenRequest, err := s.verificationRequest(user)
+
+	if err != nil {
+
+		return err
+	}
+	err = s.users.SaveVerification(ctx, tokenRequest)
+
+	if err != nil {
+
+		return err
+	}
+	return nil
 }
 
 // VerifyEmail confirms email ownership using the token from a verification link.
