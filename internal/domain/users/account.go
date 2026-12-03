@@ -119,9 +119,12 @@ func (repo *Repository) VerifyEmail(ctx context.Context, tokenHash string) error
 
 	var userID string
 
-	err = tx.QueryRow(ctx, `DELETE FROM email_verifications
+	const queryDeleteVerifications = `
+		DELETE FROM email_verifications
 		WHERE token_hash = $1 AND expires_at > now()
-		RETURNING user_id::text`, tokenHash).Scan(&userID)
+		RETURNING user_id::text
+	`
+	err = tx.QueryRow(ctx, queryDeleteVerifications, tokenHash).Scan(&userID)
 
 	if errors.Is(err, pgx.ErrNoRows) {
 
