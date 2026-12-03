@@ -69,16 +69,17 @@ func (repo *Repository) SaveVerification(ctx context.Context, request TokenReque
 	defer tx.Rollback(ctx)
 
 	var userID string
+
 	err = tx.QueryRow(ctx, `SELECT id::text FROM users WHERE id=$1 AND deleted_at IS NULL FOR UPDATE`, request.UserID).Scan(&userID)
 
 	if errors.Is(err, pgx.ErrNoRows) {
+
 		return nil
 	}
-
 	if err != nil {
+
 		return err
 	}
-
 	const queryTokenHash = `
 		INSERT INTO email_verifications (user_id, token_hash, expires_at)
 		VALUES ($1, $2, $3)
@@ -107,4 +108,43 @@ func (repo *Repository) VerifyEmail(ctx context.Context, tokenHash string) error
 	// TODO: Delete an unexpired token from email_verifications and set email_verified_at in users
 	// in one transaction using parameterized prepared statements.
 	// return exercises.ErrNotImplemented
+
+	tx, err := repo.db.Begin(ctx)
+
+	if err != nil {
+
+		return err
+	}
+	defer tx.Rollback(ctx)
+
+	var userID string
+
+	err = tx.QueryRow(ctx, `DELETE FROM email_verifications
+		WHERE token_hash = $1 AND expires_at > now()
+		RETURNING user_id::text`, tokenHash).Scan(&userID)
+
+	if errors.Is(err, pgx.ErrNoRows) {
+
+		return ErrInvalidVerification
+	}
+	if err != nil {
+
+		return fmt.Errorf("delete verification: %w", err)
+	}
+	const queryUsers = `
+		UPDATE users
+		SET email_verified_at = now()
+		WHERE id = $1 AND deleted_at IS NULL
+	`
+	tag, err := tx.Exec(ctx, queryUsers, userID)
+
+	if err != nil {
+
+		return fmt.Errorf("update users verification: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+
+		return ErrInvalidVerification
+	}
+	return tx.Commit(ctx)
 }
