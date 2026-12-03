@@ -6,6 +6,8 @@ import (
 	"fmt"
 
 	"c4015/internal/jobs"
+
+	"github.com/jackc/pgx/v5"
 )
 
 var ErrInvalidVerification = errors.New("verification link is invalid or expired")
@@ -66,6 +68,17 @@ func (repo *Repository) SaveVerification(ctx context.Context, request TokenReque
 	}
 	defer tx.Rollback(ctx)
 
+	var userID string
+	err = tx.QueryRow(ctx, `SELECT id::text FROM users WHERE id=$1 AND deleted_at IS NULL FOR UPDATE`, request.UserID).Scan(&userID)
+
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+
+	if err != nil {
+		return err
+	}
+
 	const queryTokenHash = `
 		INSERT INTO email_verifications (user_id, token_hash, expires_at)
 		VALUES ($1, $2, $3)
@@ -88,40 +101,6 @@ func (repo *Repository) SaveVerification(ctx context.Context, request TokenReque
 	}
 	return tx.Commit(ctx)
 }
-
-// func (repo *Repository) SaveReset(ctx context.Context, request TokenRequest) error {
-// 	tx, err := repo.db.Begin(ctx)
-
-// 	if err != nil {
-// 		return err
-// 	}
-
-// 	defer tx.Rollback(ctx)
-
-// 	var userID string
-// 	err = tx.QueryRow(ctx, `SELECT id::text FROM users WHERE id=$1 AND deleted_at IS NULL FOR UPDATE`, request.UserID).Scan(&userID)
-
-// 	if errors.Is(err, pgx.ErrNoRows) {
-// 		return nil
-// 	}
-
-// 	if err != nil {
-// 		return err
-// 	}
-
-// 	_, err = tx.Exec(ctx, `INSERT INTO password_resets (user_id, token_hash, expires_at) VALUES ($1, $2, $3)
-//  ON CONFLICT (user_id) DO UPDATE SET token_hash=EXCLUDED.token_hash, expires_at=EXCLUDED.expires_at`, request.UserID, request.TokenHash, request.ExpiresAt)
-
-// 	if err != nil {
-// 		return err
-// 	}
-
-// 	if err := jobs.EnqueueEmail(ctx, tx, request.Email); err != nil {
-// 		return err
-// 	}
-
-// 	return tx.Commit(ctx)
-// }
 
 // VerifyEmail uses email_verifications to confirm email ownership in users and prevent token reuse.
 func (repo *Repository) VerifyEmail(ctx context.Context, tokenHash string) error {
