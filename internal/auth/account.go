@@ -61,7 +61,7 @@ func (s *Service) VerifyEmail(ctx context.Context, token string) error {
 
 		return users.ErrInvalidVerification
 	}
-	err := s.users.VerifyEmail(ctx, token)
+	err := s.users.VerifyEmail(ctx, hashToken(token))
 
 	if err != nil {
 

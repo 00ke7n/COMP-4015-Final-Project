@@ -8,6 +8,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"c4015/internal/auth"
+	"c4015/internal/domain/users"
 	"c4015/internal/httpkit"
 	"c4015/internal/session"
 	authui "c4015/internal/ui/auth"
@@ -121,7 +122,31 @@ func (h *AuthHandler) ShowVerification(c *gin.Context) {
 // VerifyEmail handles confirmation of an email link and directs the user to the result page.
 func (h *AuthHandler) VerifyEmail(c *gin.Context) {
 	// TODO: Pass the URL token to the service, then flash the result and redirect to the result page.
-	c.String(http.StatusNotImplemented, "Not implemented")
+	// c.String(http.StatusNotImplemented, "Not implemented")
+
+	r := c.Request
+
+	token := c.Param("token")
+
+	err := h.service.VerifyEmail(r.Context(), token)
+
+	if errors.Is(err, users.ErrInvalidVerification) {
+
+		session.AddFlash(r.Context(), h.sessions, session.Flash{Message: "That verification link is invalid or expired. Request a new one from your account page."})
+
+		c.Redirect(http.StatusSeeOther, "/verification-result")
+
+		return
+	}
+	if err != nil {
+
+		httpkit.ServerError(c, err)
+
+		return
+	}
+	session.AddFlash(r.Context(), h.sessions, session.Flash{Kind: session.Success, Message: "Your email has been verified."})
+
+	c.Redirect(http.StatusSeeOther, "/verification-result")
 }
 
 func (h *AuthHandler) ShowVerificationResult(c *gin.Context) {
