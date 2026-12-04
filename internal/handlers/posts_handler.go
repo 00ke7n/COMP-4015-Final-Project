@@ -188,7 +188,7 @@ func (handler *PostsHandler) Delete(c *gin.Context) {
 
 		return
 	}
-	if err := handler.listing.Invalidate(r.Context()); err != nil {
+	if err := handler.listing.Invalidate(ctx); err != nil {
 
 		httpkit.ServerError(c, err)
 
@@ -202,6 +202,8 @@ func (handler *PostsHandler) Delete(c *gin.Context) {
 // Update handles an edit form submission so an owner can change their post.
 func (handler *PostsHandler) Update(c *gin.Context) {
 	// TODO: Validate the form, update the post, invalidate the cache, and redirect with feedback (e.g. "Post Updated").
+
+	r := c.Request
 
 	ctx := c.Request.Context()
 
@@ -285,7 +287,7 @@ func (handler *PostsHandler) Update(c *gin.Context) {
 	}
 	session.AddFlash(ctx, handler.sessions, session.Flash{Kind: session.Success, Message: "Post updated successfully."})
 
-	c.Redirect(http.StatusSeeOther, "/posts/"+id)
+	c.Redirect(http.StatusSeeOther, "/posts")
 }
 
 func (handler *PostsHandler) Index(c *gin.Context) {
