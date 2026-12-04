@@ -1,7 +1,6 @@
 package auth
 
 import (
-	"c4015/internal/exercises"
 	"context"
 	"fmt"
 	"time"
@@ -56,7 +55,19 @@ func (s *Service) RequestVerification(ctx context.Context, user users.User) erro
 func (s *Service) VerifyEmail(ctx context.Context, token string) error {
 	// TODO: Validate and hash the token, then ask the repository to consume it from email_verifications
 	// and set email_verified_at in users.
-	return exercises.ErrNotImplemented
+	// return exercises.ErrNotImplemented
+
+	if !ValidToken(token) {
+
+		return users.ErrInvalidVerification
+	}
+	err := s.users.VerifyEmail(ctx, token)
+
+	if err != nil {
+
+		return err
+	}
+	return nil
 }
 
 // UpdateUsername applies the username rules before changing the user's public display name.

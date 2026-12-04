@@ -94,7 +94,21 @@ func (h *AuthHandler) Deactivate(c *gin.Context) {
 // RequestVerification handles the user's request for an email verification link.
 func (h *AuthHandler) RequestVerification(c *gin.Context) {
 	// TODO: Request a verification email for the current user, flash the result, and redirect.
-	c.String(http.StatusNotImplemented, "Not implemented")
+	// c.String(http.StatusNotImplemented, "Not implemented")
+
+	r := c.Request
+
+	user := auth.CurrentUser(r.Context())
+
+	if err := h.service.RequestVerification(r.Context(), user); err != nil {
+
+		httpkit.ServerError(c, err)
+
+		return
+	}
+	session.AddFlash(r.Context(), h.sessions, session.Flash{Kind: session.Success, Message: "Verification email sent. Check your inbox."})
+
+	c.Redirect(http.StatusSeeOther, "/account")
 }
 
 func (h *AuthHandler) ShowVerification(c *gin.Context) {
