@@ -25,7 +25,8 @@ func TestUpdateUsername(t *testing.T) {
 		FROM users
 		WHERE email = $1
 	`
-	if err := app.db.QueryRow(app.ctx, queryUsername, studentEmail).Scan(&username); err != nil || username != "Reporter" {
+	if err := app.db.QueryRow(app.ctx, queryUsername, studentEmail).Scan(&username); err != nil ||
+		username != "Reporter" {
 
 		t.Fatal("username not updated", username, err)
 	}
@@ -34,6 +35,11 @@ func TestUpdateUsername(t *testing.T) {
 	assertText(t, owner, "/account", "Enter a username.")
 
 	// re-read users.username and check it is still "Reporter"
+	if err := app.db.QueryRow(app.ctx, queryUsername, studentEmail).Scan(&username); err != nil ||
+		username != "Reporter" {
+
+		t.Fatal("username not updated", username, err)
+	}
 }
 
 func TestDeactivateAccount(t *testing.T) {
@@ -47,6 +53,10 @@ func TestDeactivateAccount(t *testing.T) {
 
 	app.post(t, owner)
 
+	other := newBrowser(app.handler)
+
+	login(t, other, testPassword, "/posts") // second session for the same account
+
 	owner.submit(t, "/account", "/account/deactivate", url.Values{}, "/posts")
 
 	var deleted bool
@@ -56,9 +66,16 @@ func TestDeactivateAccount(t *testing.T) {
 		FROM users
 		WHERE email = $1
 	`
-	app.db.QueryRow(app.ctx, queryDeletedAt, studentEmail).Scan(&deleted)
-	// fail if !deleted
+	if err := app.db.QueryRow(app.ctx, queryDeletedAt, studentEmail).Scan(&deleted); err != nil ||
+		!deleted {
 
+		t.Fatal("account not deleted", deleted, err)
+	}
+	// the other device's session is also rejected
+	if r := other.request("GET", "/account", nil); r.Header().Get("Location") != "/login" {
+
+		t.Fatal("existing session still works after deactivation")
+	}
 	// posts kept
 	if app.count(t, "posts") != 1 {
 
@@ -70,7 +87,11 @@ func TestDeactivateAccount(t *testing.T) {
 		t.Fatal("failed to redirect to login")
 	}
 	//login refused
-	login(t, newBrowser(app.handler), testPassword, "/login")
+	guest := newBrowser(app.handler)
+
+	login(t, guest, testPassword, "/login")
+
+	assertText(t, guest, "/login", "Invalid email or password.")
 }
 
 func TestRequestVerification(t *testing.T) {
@@ -89,9 +110,9 @@ func TestRequestVerification(t *testing.T) {
 	if app.count(t, "email_verifications") != 1 || app.count(t, "jobs") != 1 {
 		t.Fatal("failed to request verification")
 	}
-	link := app.latestLink(t, "/verify-email") // proves the payload holds a valid link
+	app.latestLink(t, "/verify-email") // proves the payload holds a valid link
 
-	println(link)
+	// println(link)
 }
 
 func TestVerifyEmail(t *testing.T) {
@@ -129,8 +150,38 @@ func TestVerifyEmail(t *testing.T) {
 	assertText(t, owner, "/verification-result", "Your email has been verified")
 	// check email_verified_at IS NOT NULL and app.count(t, "email_verifications") == 0
 
+	var emailVerified bool
+
+	const queryEmailVerifiedAt = `
+		SELECT email_verified_at IS NOT NULL
+		FROM users
+		WHERE email = $1
+	`
+	if err := app.db.QueryRow(app.ctx, queryEmailVerifiedAt, studentEmail).Scan(&emailVerified); err != nil ||
+		!emailVerified {
+
+		t.Fatal("email not verified", emailVerified, err)
+	}
+	// token removed (single use)
+	if app.count(t, "email_verifications") != 0 {
+
+		t.Fatal("verification token was not removed")
+	}
 	// reused token
 	owner.submit(t, link, link, url.Values{}, "/verification-result")
 
 	assertText(t, owner, "/verification-result", "invalid or expired")
+
+	// var deleted bool
+
+	// queryDeletedAt := `
+	// 	SELECT deleted_at IS NOT NULL
+	// 	FROM users
+	// 	WHERE email = $1
+	// `
+	// if err := app.db.QueryRow(app.ctx, queryDeletedAt, studentEmail).Scan(&deleted); err != nil ||
+	// 	!deleted {
+
+	// 	t.Fatal("account not deleted", deleted, err)
+	// }
 }
