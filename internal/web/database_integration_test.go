@@ -10,6 +10,30 @@ import (
 	"c4015/internal/jobs"
 )
 
+func TestEmailVerificationTransactionIntegration(t *testing.T) {
+
+	app := newTestApplication(t)
+
+	owner := app.account(t, "Student")
+
+	jobsBefore := app.count(t, "jobs")
+
+	// Make the jobs insert fail, so the transaction has to roll back
+	app.exec(t, `ALTER TABLE jobs ADD CONSTRAINT reject_jobs CHECK (type <> 'send_email') NOT VALID`)
+
+	owner.submitError(t, "/account", "/account/verification", url.Values{}, 500)
+
+	if app.count(t, "email_verifications") != 0 {
+
+		t.Fatal("verification token survived queue rollback")
+	}
+
+	if app.count(t, "jobs") != jobsBefore {
+
+		t.Fatal("email job was queued despite the rollback")
+	}
+}
+
 func TestEmailTransactionsIntegration(t *testing.T) {
 	app := newTestApplication(t)
 	app.account(t, "Student")

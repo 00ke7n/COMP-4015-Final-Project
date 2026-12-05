@@ -296,7 +296,12 @@ func (handler *PostsHandler) Index(c *gin.Context) {
 	var postList []posts.Post
 	var err error
 	if search == "" {
-		postList, err = handler.posts.All(r.Context())
+
+		// stop pageload from going straight to PostgreSQL
+		// postList, err = handler.posts.All(r.Context())
+
+		// call the cache
+		postList, err = handler.listing.All(r.Context())
 	} else {
 		postList, err = handler.posts.Search(r.Context(), search)
 	}

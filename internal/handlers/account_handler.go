@@ -67,16 +67,6 @@ func (h *AuthHandler) Deactivate(c *gin.Context) {
 
 	err := h.service.Deactivate(r.Context(), user)
 
-	var invalid *auth.ValidationError
-
-	if errors.As(err, &invalid) {
-
-		session.AddFlash(r.Context(), h.sessions, session.Flash{FieldErrors: invalid.FieldErrors})
-
-		c.Redirect(http.StatusSeeOther, "/account")
-
-		return
-	}
 	if err != nil {
 
 		httpkit.ServerError(c, err)

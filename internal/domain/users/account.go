@@ -92,10 +92,6 @@ func (repo *Repository) SaveVerification(ctx context.Context, request TokenReque
 
 		return fmt.Errorf("save verification: %w", err)
 	}
-	const queryEmail = `
-		INSERT INTO jobs (id, type, payload, attempts, available_at)
-		VALUES ($1, $2, $3, 0, NOW())
-	`
 	if err := jobs.EnqueueEmail(ctx, tx, request.Email); err != nil {
 
 		return err
